@@ -103,7 +103,7 @@ async function createMailbox(env, username, password) {
           "@type": "User",
           name: username,
           domainId,
-          credentials: [{ "@type": "Password", secret: password }],
+          credentials: { "0": { "@type": "Password", secret: password } },
           quotas: { maxDiskQuota: quotaBytes },
           roles: { "@type": "User" }
         }
