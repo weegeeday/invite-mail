@@ -68,7 +68,27 @@ async function getDomainId(env) {
   return match.id;
 }
 
+async function isUsernameTaken(env, username) {
+  try {
+    const email = `${username}@${env.MAIL_DOMAIN}`.toLowerCase();
+    const data = await stalwartJmap(env, [["x:Account/get", { ids: null }, "a1"]]);
+    const list = data?.methodResponses?.[0]?.[1]?.list || [];
+    return list.some(acc => {
+      const name = (acc.name || "").toLowerCase();
+      if (name === username || name === email) return true;
+      const aliases = acc.aliases || {};
+      return Object.keys(aliases).some(a => a.toLowerCase() === email);
+    });
+  } catch {
+    // Fall back to Stalwart's atomic duplicate check during x:Account/set
+    return false;
+  }
+}
+
 async function createMailbox(env, username, password) {
+  if (await isUsernameTaken(env, username)) {
+    throw new Error("That username is already taken. Please choose another.");
+  }
   const domainId = await getDomainId(env);
   const quotaBytes = Number(env.QUOTA_BYTES || "1073741824");
   const data = await stalwartJmap(env, [[
@@ -91,7 +111,11 @@ async function createMailbox(env, username, password) {
   ]]);
   const resp = data?.methodResponses?.[0]?.[1];
   if (resp?.notCreated?.u1) {
-    throw new Error(resp.notCreated.u1.description || resp.notCreated.u1.type || "Account creation failed");
+    const err = resp.notCreated.u1;
+    if (err.type === "alreadyExists" || /exist|taken|duplicate/i.test(err.description || "")) {
+      throw new Error("That username is already taken. Please choose another.");
+    }
+    throw new Error(err.description || err.type || "Account creation failed");
   }
   if (!resp?.created?.u1) {
     throw new Error("Unexpected JMAP response from Stalwart");
