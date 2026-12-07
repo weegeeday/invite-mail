@@ -105,9 +105,7 @@ async function createMailbox(env, username, password) {
           domainId,
           credentials: [{ "@type": "Password", secret: password }],
           quotas: { maxDiskQuota: quotaBytes },
-          roles: { "@type": "User" },
-          permissions: { "@type": "Inherit" },
-          aliases: {}
+          roles: { "@type": "User" }
         }
       }
     },
@@ -119,7 +117,8 @@ async function createMailbox(env, username, password) {
     if (err.type === "alreadyExists" || /exist|taken|duplicate/i.test(err.description || "")) {
       throw new Error("That username is already taken. Please choose another.");
     }
-    throw new Error(err.description || err.type || "Account creation failed");
+    const props = Array.isArray(err.properties) && err.properties.length ? ` (${err.properties.join(", ")})` : "";
+    throw new Error(`${err.description || err.type || "Account creation failed"}${props}`);
   }
   if (!resp?.created?.u1) {
     throw new Error("Unexpected JMAP response from Stalwart");
