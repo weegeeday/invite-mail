@@ -123,7 +123,16 @@ async function createMailbox(env, username, password) {
   return resp.created.u1;
 }
 
-function renderSignup(domain, code = "", message = "", isError = false) {
+function validatePassword(password, confirmPassword) {
+  if (password !== confirmPassword) return "Passwords do not match.";
+  if (password.length < 10) return "Password must be at least 10 characters.";
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
+    return "Password must include uppercase, lowercase, and at least one number or symbol.";
+  }
+  return null;
+}
+
+function renderSignup(domain, code = "", message = "", isError = false, username = "") {
   const alert = message ? `<div class="msg ${isError ? "err" : "ok"}">${escapeHtml(message)}</div>` : "";
   return htmlPage("Invite-Only Email Signup", `
     <h1>Create Your Email</h1>
@@ -134,11 +143,13 @@ function renderSignup(domain, code = "", message = "", isError = false) {
       <input id="code" name="code" required value="${escapeHtml(code)}" placeholder="Paste your single-use invite code" />
       <label for="username">Username</label>
       <div class="row">
-        <input id="username" name="username" required pattern="[a-z0-9._-]{2,32}" placeholder="yourname" />
+        <input id="username" name="username" required value="${escapeHtml(username)}" pattern="[a-z0-9._-]{2,32}" placeholder="yourname" />
         <span class="suffix">@${escapeHtml(domain)}</span>
       </div>
-      <label for="password">Password (min 8 characters)</label>
-      <input id="password" name="password" type="password" required minlength="8" />
+      <label for="password">Password (10+ chars, upper/lower/number or symbol)</label>
+      <input id="password" name="password" type="password" required minlength="10" />
+      <label for="confirmPassword">Confirm Password</label>
+      <input id="confirmPassword" name="confirmPassword" type="password" required minlength="10" />
       <button type="submit">Create Mailbox</button>
     </form>
   `);
@@ -166,25 +177,27 @@ async function handleRequest(request, env) {
       const code = String(form.get("code") || "").trim();
       const username = String(form.get("username") || "").trim().toLowerCase();
       const password = String(form.get("password") || "");
+      const confirmPassword = String(form.get("confirmPassword") || "");
 
-      if (!code) return renderSignup(env.MAIL_DOMAIN, code, "Invite code is required.", true);
+      if (!code) return renderSignup(env.MAIL_DOMAIN, code, "Invite code is required.", true, username);
       if (!/^[a-z0-9._-]{2,32}$/.test(username) || RESERVED_USERS.has(username)) {
-        return renderSignup(env.MAIL_DOMAIN, code, "Invalid or reserved username (use 2-32 lowercase letters, numbers, ., _, -).", true);
+        return renderSignup(env.MAIL_DOMAIN, code, "Invalid or reserved username (use 2-32 lowercase letters, numbers, ., _, -).", true, username);
       }
-      if (password.length < 8) {
-        return renderSignup(env.MAIL_DOMAIN, code, "Password must be at least 8 characters.", true);
+      const pwError = validatePassword(password, confirmPassword);
+      if (pwError) {
+        return renderSignup(env.MAIL_DOMAIN, code, pwError, true, username);
       }
 
       const invite = await env.INVITES.get(`code:${code}`);
       if (!invite) {
-        return renderSignup(env.MAIL_DOMAIN, code, "Invalid or already-used invite code.", true);
+        return renderSignup(env.MAIL_DOMAIN, code, "Invalid or already-used invite code.", true, username);
       }
 
       try {
         await createMailbox(env, username, password);
         await env.INVITES.delete(`code:${code}`);
       } catch (err) {
-        return renderSignup(env.MAIL_DOMAIN, code, `Could not create mailbox: ${err.message}`, true);
+        return renderSignup(env.MAIL_DOMAIN, code, `Could not create mailbox: ${err.message}`, true, username);
       }
 
       const email = `${username}@${env.MAIL_DOMAIN}`;
