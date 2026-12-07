@@ -7,7 +7,7 @@ compatibility_date = "2025-01-01"
 # Then paste the returned id below:
 [[kv_namespaces]]
 binding = "INVITES"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "cfc53381a4934fd1b6e5f2c7334596f5"
 
 [vars]
 MAIL_DOMAIN = "barbequechickenalert.com"
