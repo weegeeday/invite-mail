@@ -1,3 +1,5 @@
+import qrcode from "qrcode-generator";
+
 const RESERVED_USERS = new Set([
   "admin", "administrator", "postmaster", "abuse", "hostmaster",
   "webmaster", "root", "support", "security", "noreply", "no-reply", "mail"
@@ -284,21 +286,17 @@ async function handleRequest(request, env) {
       const code = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
       await env.INVITES.put(`code:${code}`, JSON.stringify({ createdAt: Date.now() }), { expirationTtl: 1800 });
       const link = `${url.origin}/signup?code=${code}`;
+      const qr = qrcode(0, "M");
+      qr.addData(link);
+      qr.make();
+      const qrSvg = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
       return htmlPage("Invite Created", `
         <h1>Invite Link Ready</h1>
         <p class="sub">Single-use link (1 GB quota, expires in 30 minutes):</p>
         <div class="msg ok"><code id="invite-link">${escapeHtml(link)}</code></div>
-        <div class="qr-wrap"><canvas id="qr-canvas"></canvas></div>
+        <div class="qr-wrap" style="max-width:220px;margin:16px auto 8px;">${qrSvg}</div>
         <button type="button" id="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').textContent).then(()=>{this.textContent='Copied!';})">Copy Link</button>
         <a class="btn" href="/admin">Generate Another</a>
-        <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
-        <script>
-          window.addEventListener("load", () => {
-            if (window.QRCode) {
-              QRCode.toCanvas(document.getElementById("qr-canvas"), ${JSON.stringify(link)}, { width: 200, margin: 1 });
-            }
-          });
-        </script>
       `);
     }
 
