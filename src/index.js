@@ -29,6 +29,9 @@ function htmlPage(title, body) {
     .rules li.pass { color:#4ade80; }
     .rules li.fail { color:#f87171; }
     button:disabled { opacity:.5; cursor:not-allowed; }
+    .qr-wrap { display:flex; justify-content:center; margin:16px 0 8px; background:#fff; padding:12px; border-radius:10px; }
+    .footer-link { display:block; text-align:center; margin-top:16px; font-size:12px; color:#94a3b8; text-decoration:none; }
+    .footer-link:hover { color:#cbd5e1; text-decoration:underline; }
     code { background:#0f172a; padding:2px 6px; border-radius:4px; font-size:12px; word-break:break-all; }
   </style>
 </head>
@@ -193,6 +196,7 @@ function renderSignup(domain, code = "", message = "", isError = false, username
         update();
       })();
     </script>
+    <a class="footer-link" href="/admin">Admin: Generate Invite</a>
   `);
 }
 
@@ -229,10 +233,17 @@ async function handleRequest(request, env) {
         return renderSignup(env.MAIL_DOMAIN, code, pwError, true, username);
       }
 
-      const invite = await env.INVITES.get(`code:${code}`);
-      if (!invite) {
-        return renderSignup(env.MAIL_DOMAIN, code, "Invalid or already-used invite code.", true, username);
+      const inviteRaw = await env.INVITES.get(`code:${code}`);
+      if (!inviteRaw) {
+        return renderSignup(env.MAIL_DOMAIN, code, "Invalid, expired, or already-used invite code.", true, username);
       }
+      try {
+        const parsed = JSON.parse(inviteRaw);
+        if (parsed?.createdAt && Date.now() - parsed.createdAt > 30 * 60 * 1000) {
+          await env.INVITES.delete(`code:${code}`);
+          return renderSignup(env.MAIL_DOMAIN, code, "This invite code has expired (30 minute limit).", true, username);
+        }
+      } catch {}
 
       try {
         await createMailbox(env, username, password);
@@ -271,13 +282,23 @@ async function handleRequest(request, env) {
       const bytes = new Uint8Array(12);
       crypto.getRandomValues(bytes);
       const code = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-      await env.INVITES.put(`code:${code}`, JSON.stringify({ createdAt: Date.now() }));
+      await env.INVITES.put(`code:${code}`, JSON.stringify({ createdAt: Date.now() }), { expirationTtl: 1800 });
       const link = `${url.origin}/signup?code=${code}`;
       return htmlPage("Invite Created", `
         <h1>Invite Link Ready</h1>
-        <p class="sub">Single-use link (1 GB quota):</p>
-        <div class="msg ok"><code>${escapeHtml(link)}</code></div>
+        <p class="sub">Single-use link (1 GB quota, expires in 30 minutes):</p>
+        <div class="msg ok"><code id="invite-link">${escapeHtml(link)}</code></div>
+        <div class="qr-wrap"><canvas id="qr-canvas"></canvas></div>
+        <button type="button" id="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').textContent).then(()=>{this.textContent='Copied!';})">Copy Link</button>
         <a class="btn" href="/admin">Generate Another</a>
+        <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+        <script>
+          window.addEventListener("load", () => {
+            if (window.QRCode) {
+              QRCode.toCanvas(document.getElementById("qr-canvas"), ${JSON.stringify(link)}, { width: 200, margin: 1 });
+            }
+          });
+        </script>
       `);
     }
 
