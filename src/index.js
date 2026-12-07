@@ -122,6 +122,15 @@ function renderSignup(domain, code = "", message = "", isError = false) {
 
 export default {
   async fetch(request, env) {
+    try {
+      return await handleRequest(request, env);
+    } catch (err) {
+      return htmlPage("Worker Error", `<h1>Something went wrong</h1><div class="msg err">${escapeHtml(err?.stack || err?.message || String(err))}</div>`);
+    }
+  }
+};
+
+async function handleRequest(request, env) {
     const url = new URL(request.url);
 
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/signup")) {
@@ -195,5 +204,4 @@ export default {
     }
 
     return new Response("Not Found", { status: 404 });
-  }
-};
+}
