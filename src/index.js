@@ -25,6 +25,10 @@ function htmlPage(title, body) {
     .msg { padding:10px 12px; border-radius:8px; margin-bottom:14px; font-size:13px; }
     .err { background:#7f1d1d; border:1px solid #ef4444; color:#fecaca; }
     .ok { background:#14532d; border:1px solid #22c55e; color:#bbf7d0; }
+    .rules { list-style:none; padding:0; margin:10px 0 0; font-size:12px; display:grid; gap:4px; color:#94a3b8; }
+    .rules li.pass { color:#4ade80; }
+    .rules li.fail { color:#f87171; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
     code { background:#0f172a; padding:2px 6px; border-radius:4px; font-size:12px; word-break:break-all; }
   </style>
 </head>
@@ -146,12 +150,50 @@ function renderSignup(domain, code = "", message = "", isError = false, username
         <input id="username" name="username" required value="${escapeHtml(username)}" pattern="[a-z0-9._-]{2,32}" placeholder="yourname" />
         <span class="suffix">@${escapeHtml(domain)}</span>
       </div>
-      <label for="password">Password (10+ chars, upper/lower/number or symbol)</label>
-      <input id="password" name="password" type="password" required minlength="10" />
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required minlength="10" autocomplete="new-password" />
       <label for="confirmPassword">Confirm Password</label>
-      <input id="confirmPassword" name="confirmPassword" type="password" required minlength="10" />
-      <button type="submit">Create Mailbox</button>
+      <input id="confirmPassword" name="confirmPassword" type="password" required minlength="10" autocomplete="new-password" />
+      <ul class="rules" id="pw-rules">
+        <li id="r-len">• At least 10 characters</li>
+        <li id="r-case">• Uppercase &amp; lowercase letters</li>
+        <li id="r-num">• At least one number or symbol</li>
+        <li id="r-match">• Passwords match</li>
+      </ul>
+      <button id="submit-btn" type="submit">Create Mailbox</button>
     </form>
+    <script>
+      (() => {
+        const pw = document.getElementById("password");
+        const cpw = document.getElementById("confirmPassword");
+        const btn = document.getElementById("submit-btn");
+        const rules = {
+          len: document.getElementById("r-len"),
+          case: document.getElementById("r-case"),
+          num: document.getElementById("r-num"),
+          match: document.getElementById("r-match")
+        };
+        const set = (el, ok, text) => {
+          el.className = ok ? "pass" : "fail";
+          el.textContent = (ok ? "✓ " : "• ") + text;
+        };
+        const update = () => {
+          const v = pw.value, c = cpw.value;
+          const okLen = v.length >= 10;
+          const okCase = /[a-z]/.test(v) && /[A-Z]/.test(v);
+          const okNum = /[0-9!@#$%^&*()_+\\-=\\[\\]{};':"\\\\|,.<>\\/?]/.test(v);
+          const okMatch = v.length > 0 && v === c;
+          set(rules.len, okLen, "At least 10 characters");
+          set(rules.case, okCase, "Uppercase & lowercase letters");
+          set(rules.num, okNum, "At least one number or symbol");
+          set(rules.match, okMatch, "Passwords match");
+          btn.disabled = !(okLen && okCase && okNum && okMatch);
+        };
+        pw.addEventListener("input", update);
+        cpw.addEventListener("input", update);
+        update();
+      })();
+    </script>
   `);
 }
 
