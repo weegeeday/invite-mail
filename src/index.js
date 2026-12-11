@@ -31,7 +31,8 @@ function htmlPage(title, body) {
     .rules li.pass { color:#4ade80; }
     .rules li.fail { color:#f87171; }
     button:disabled { opacity:.5; cursor:not-allowed; }
-    .qr-wrap { display:flex; justify-content:center; margin:16px 0 8px; background:#fff; padding:12px; border-radius:10px; }
+    .qr-wrap { display:flex; justify-content:center; align-items:center; width:fit-content; max-width:100%; margin:16px auto 8px; background:#fff; padding:12px; border-radius:10px; box-sizing:border-box; }
+    .qr-wrap img { display:block; width:220px; max-width:100%; height:auto; image-rendering:pixelated; }
     .footer-link { display:block; text-align:center; margin-top:16px; font-size:12px; color:#94a3b8; text-decoration:none; }
     .footer-link:hover { color:#cbd5e1; text-decoration:underline; }
     code { background:#0f172a; padding:2px 6px; border-radius:4px; font-size:12px; word-break:break-all; }
@@ -289,12 +290,12 @@ async function handleRequest(request, env) {
       const qr = qrcode(0, "M");
       qr.addData(link);
       qr.make();
-      const qrSvg = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      const qrDataUrl = qr.createDataURL(6);
       return htmlPage("Invite Created", `
         <h1>Invite Link Ready</h1>
         <p class="sub">Single-use link (1 GB quota, expires in 30 minutes):</p>
         <div class="msg ok"><code id="invite-link">${escapeHtml(link)}</code></div>
-        <div class="qr-wrap" style="max-width:220px;margin:16px auto 8px;">${qrSvg}</div>
+        <div class="qr-wrap"><img src="${qrDataUrl}" alt="Invite QR Code" /></div>
         <button type="button" id="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').textContent).then(()=>{this.textContent='Copied!';})">Copy Link</button>
         <a class="btn" href="/admin">Generate Another</a>
       `);
